@@ -32,6 +32,12 @@ service cloud.firestore {
     // Ïù¥ Î¨∏ÏÑúÏùò ÏÜåÏú†ÏûêÏù∏Í∞Ä.
     // ownerUid Í∞Ä ÏóÜÎäî Í≥ºÍ±∞ Î¨∏ÏÑúÎäî get Ïù¥ '' Î•º ÎèåÎ†§Ï£ºÎØÄÎ°ú Ï†àÎåÄ ÏùºÏπòÌïòÏßÄ ÏïäÏäµÎãàÎã§.
     // Ï¶â Í≥ºÍ±∞ Î¨∏ÏÑúÎäî Í¥ÄÎ¶¨ÏûêÏóêÍ≤åÎßå Îß°Í≤®ÏßëÎãàÎã§.
+    function isMember() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'member';
+    }
+
     function isOwner() {
       return isSignedIn()
         && resource.data.get('ownerUid', '') == request.auth.uid;
@@ -136,6 +142,9 @@ service cloud.firestore {
       // rsvps ÌïÑÎìúÎßå Î∞îÎÄåÎäî ÏàòÏ†ïÏùÄ Î≥ÑÎèÑÎ°ú ÌóàÏö©Ìï©ÎãàÎã§.
       allow update: if isOwner()
                     || isAdmin()
+                    || (isMember()
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['date', 'day', 'time', 'name', 'dist', 'gain', 'grade', 'host', 'tag', 'notes', 'gmap', 'alltrails', 'isHot']))
                     || (isSignedIn()
                         && request.resource.data.diff(resource.data).affectedKeys()
                              .hasOnly(['rsvps'])
