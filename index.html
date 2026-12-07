@@ -4726,12 +4726,13 @@
 
     const rsvps = hike.rsvps || [];
     const currentUser = getCurrentUser();
-    const canEditHike = currentUser && (currentUser === hike.host || isAdmin());
+    const canEditHike = !!currentUser;
+    const canDeleteHike = currentUser && (currentUser === hike.host || isAdmin());
 
     actionsContainer.innerHTML = canEditHike ? `
       <div style="display:flex; gap:0.5rem;">
         <button type="button" class="btn btn-ghost btn-sm" onclick="openEditHikeModal('${hike.id}')">✏️ 일정 수정</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="deleteHikeAndBack('${hike.id}')">🗑️ 삭제</button>
+        ${canDeleteHike ? `<button type="button" class="btn btn-ghost btn-sm" onclick="deleteHikeAndBack('${hike.id}')">🗑️ 삭제</button>` : ''}
       </div>
     ` : '';
 
@@ -5053,7 +5054,8 @@
   // 정기/특별 목록이 같은 카드를 쓰므로 한 곳에서 만들고 태그만 다르게 넘깁니다.
   function renderHikeCard(h, currentUser, tagHtml) {
     const rsvpCount = (h.rsvps || []).length;
-    const canEdit = currentUser && (currentUser === h.host || isAdmin());
+    const canEdit = !!currentUser;
+    const canDelete = currentUser && (currentUser === h.host || isAdmin());
     const grade = Number(h.grade) || 0;
 
     return `
@@ -5067,10 +5069,8 @@
             <button type="button" class="hike-title-link" onclick="openHikeDetail('${h.id}')" title="상세 지도 및 참가 신청하기">
               ${escapeHtml(h.name)}
             </button>
-            ${canEdit ? `
-              <button class="action-btn" onclick="openEditHikeModal('${h.id}')" title="수정">수정</button>
-              <button class="action-btn delete" onclick="deleteHike('${h.id}')" title="삭제">×</button>
-            ` : ''}
+            ${canEdit ? `<button class="action-btn" onclick="openEditHikeModal('${h.id}')" title="수정">수정</button>` : ''}
+            ${canDelete ? `<button class="action-btn delete" onclick="deleteHike('${h.id}')" title="삭제">×</button>` : ''}
           </div>
           <div class="meta">
             <span>${escapeHtml(h.dist)}</span>
