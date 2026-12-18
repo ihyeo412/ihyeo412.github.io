@@ -30,6 +30,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 <link rel="stylesheet" href="report-comments.css">
+<link rel="stylesheet" href="rsvp-replies.css">
 
 <style>
   /* ── Reset ─────────────────────────────────────────────────────────── */
@@ -3189,6 +3190,7 @@
     renderInfos();
     renderNotices();
     subscribeIntroContacts();
+    if (window.currentDetailHikeId) openHikeDetail(window.currentDetailHikeId);
 
     // 완전히 새 DB를 처음 띄운 경우에만 기본 데이터를 넣습니다.
     await seedIfFirstRun();
@@ -3972,7 +3974,11 @@
     renderPagination(rows.length, page, paginationId, changePage, ALERTS_PER_PAGE);
     return visibleRows;
   }
-  function hideAlertPost() {
+  function hideAlertPost(keepRsvpReplies = false) {
+    if (!keepRsvpReplies) {
+      if (window.stopRsvpReplies) window.stopRsvpReplies();
+      window.currentDetailHikeId = null;
+    }
     currentAlertPost = null;
     const view = document.getElementById("alert-detail-view");
     if (view) view.style.display = "none";
@@ -3994,6 +4000,7 @@
     const board = source === "notices" || memberPostsMovedToNotices.has(id) ? "notices" : "infos";
     const post = {...item, source};
     if (window.stopReportComments) window.stopReportComments();
+    if (window.stopRsvpReplies) window.stopRsvpReplies();
     if (window.stopAlertComments) {
       window.stopAlertComments("notices"); window.stopAlertComments("infos");
     }
@@ -5023,6 +5030,7 @@
               ` : `
                 <div class="rsvp-msg">${renderCommentContent(r.msg)}</div>
               `}
+              ${renderRsvpReplyArea(r.id, !!currentUser)}
             </div>
           `;
           }).join('')}
@@ -5030,7 +5038,8 @@
       </section>
     `;
 
-    hideAlertPost();
+    hideAlertPost(true);
+    mountRsvpReplies(hike.id);
     document.getElementById("main-view").style.display = "none";
     document.getElementById("hike-detail-view").style.display = "block";
     document.getElementById("reports-board-view").style.display = "none";
@@ -5950,6 +5959,7 @@
 </script>
 
 <script src="report-comments.js"></script>
+<script src="rsvp-replies.js"></script>
 <script src="alert-comments.js"></script>
 <script src="auth-recovery.js"></script>
 </body>
