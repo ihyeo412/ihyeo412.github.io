@@ -31,3 +31,23 @@
 }
 .rsvp-reply-compose button { justify-self: end; }
 .rsvp-reply-error { color: var(--muted); font-size: 0.8rem; }
+.attendance-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+.attendance-top h3 { margin: 0; }
+.attendance-count { color: var(--muted); display: flex; align-items: baseline; gap: 0.35rem; }
+.attendance-count strong { color: var(--accent); font-size: 2.1rem; line-height: 1.3; }
+.attendance-toggle { background: var(--accent); border: 1px solid var(--accent); color: var(--ground); font-weight: 700; }
+.attendance-toggle.joined { background: var(--surface-2); color: var(--forest); border-color: var(--forest-soft); }
+.attendance-toggle:disabled { opacity: 0.6; cursor: wait; }
+.attendance-hint, .attendance-empty, .attendance-status { color: var(--muted); font-size: 0.8rem; margin: 0; }
+.attendance-status:empty { display: none; }
+.attendance-people { border-top: 1px solid var(--hairline); padding-top: 0.7rem; }
+.attendance-people h4 { font-family: var(--f-body); font-size: 0.85rem; margin: 0 0 0.5rem; }
+.attendance-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.attendance-chip { border: 1px solid var(--hairline); background: var(--surface-2); border-radius: 999px; padding: 0.2rem 0.65rem; font-size: 0.82rem; }
+.attendance-chip.me { color: var(--accent); border-color: var(--accent-soft); }
