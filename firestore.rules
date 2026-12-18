@@ -163,24 +163,41 @@ service cloud.firestore {
             || (data.rsvpIndex == -1 && data.rsvpId is string
               && exists(/databases/$(database)/documents/hikeAttendance/$(hikeId + '_' + data.rsvpId))
               && get(/databases/$(database)/documents/hikeAttendance/$(hikeId + '_' + data.rsvpId)).data.attending == true)
+            || (data.rsvpIndex == -2 && data.rsvpId == hikeId)
           );
+        }
+
+        function validNestedReply(data) {
+          return data.parentReplyId is string
+            && data.parentReplyId.size() > 0 && data.parentReplyId.size() <= 200
+            && data.parentReplyId.matches('^[^/]+$')
+            && exists(/databases/$(database)/documents/hikes/$(hikeId)/rsvpReplies/$(data.parentReplyId))
+            && get(/databases/$(database)/documents/hikes/$(hikeId)/rsvpReplies/$(data.parentReplyId)).data.rsvpId == data.rsvpId
+            && get(/databases/$(database)/documents/hikes/$(hikeId)/rsvpReplies/$(data.parentReplyId)).data.rsvpIndex == data.rsvpIndex
+            && get(/databases/$(database)/documents/hikes/$(hikeId)/rsvpReplies/$(data.parentReplyId)).data.get('deleted', false) == false;
         }
 
         allow read: if exists(/databases/$(database)/documents/hikes/$(hikeId));
         allow create: if isSignedIn()
+          && exists(/databases/$(database)/documents/hikes/$(hikeId))
           && request.resource.data.keys().hasAll(['rsvpId', 'rsvpIndex', 'ownerUid', 'authorName', 'text', 'createdAt'])
-          && request.resource.data.keys().hasOnly(['rsvpId', 'rsvpIndex', 'ownerUid', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['rsvpId', 'rsvpIndex', 'parentReplyId', 'ownerUid', 'authorName', 'text', 'createdAt'])
           && request.resource.data.ownerUid == request.auth.uid
           && exists(/databases/$(database)/documents/users/$(request.auth.uid))
           && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.nickname
           && request.resource.data.createdAt == request.time
           && validReplyText(request.resource.data)
-          && validReplyParent(request.resource.data);
-        allow update: if isOwner()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+          && ((request.resource.data.keys().hasAny(['parentReplyId']) && validNestedReply(request.resource.data))
+            || (!request.resource.data.keys().hasAny(['parentReplyId']) && validReplyParent(request.resource.data)));
+        allow update: if resource.data.get('deleted', false) == false
           && request.resource.data.editedAt == request.time
-          && validReplyText(request.resource.data);
-        allow delete: if isOwner() || isAdmin();
+          && ((isOwner()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+            && validReplyText(request.resource.data))
+          || ((isOwner() || isAdmin())
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'deleted', 'editedAt'])
+            && request.resource.data.deleted == true && request.resource.data.text == ''));
+        allow delete: if false;
       }
     }
 
@@ -194,7 +211,7 @@ service cloud.firestore {
     match /hikeAttendance/{attendanceId} {
       function validAttendance(data) {
         return data.keys().hasAll(['hikeId', 'ownerUid', 'nickname', 'attending', 'updatedAt'])
-          && data.keys().hasOnly(['hikeId', 'ownerUid', 'nickname', 'attending', 'updatedAt'])
+          && data.keys().hasOnly(['hikeId', 'ownerUid', 'nickname', 'attending', 'guest', 'updatedAt'])
           && data.hikeId is string && data.hikeId.size() > 0 && data.hikeId.size() <= 200
           && data.ownerUid == request.auth.uid
           && attendanceId == data.hikeId + '_' + request.auth.uid
@@ -202,12 +219,14 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/users/$(request.auth.uid))
           && data.nickname == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.nickname
           && exists(/databases/$(database)/documents/hikes/$(data.hikeId))
-          && data.attending is bool && data.updatedAt == request.time;
+          && data.attending is bool && data.get('guest', false) is bool
+          && (!data.get('guest', false) || data.attending == true)
+          && data.updatedAt == request.time;
       }
       allow read: if true;
       allow create: if isSignedIn() && validAttendance(request.resource.data);
       allow update: if isOwner() && validAttendance(request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'attending', 'updatedAt']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'attending', 'guest', 'updatedAt']);
       allow delete: if isAdmin();
     }
 
