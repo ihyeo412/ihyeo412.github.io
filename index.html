@@ -3124,6 +3124,12 @@
   const getCurrentUid = () => currentSession ? currentSession.uid : null;
   const isAdmin = () => !!currentSession && currentSession.role === "admin";
 
+  // 안내자 이름과 작성자는 다를 수 있으므로 저장된 작성자 UID로 확인합니다.
+  function canEditHike(hike) {
+    const uid = getCurrentUid();
+    return !!uid && !!hike && hike.ownerUid === uid;
+  }
+
   function isRegularMember(username) {
     if (!username) return false;
     if (isAdmin()) return true;
@@ -4857,12 +4863,12 @@
 
     const rsvps = hike.rsvps || [];
     const currentUser = getCurrentUser();
-    const canEditHike = !!currentUser;
+    const editable = canEditHike(hike);
     const canDeleteHike = currentUser && (currentUser === hike.host || isAdmin());
 
-    actionsContainer.innerHTML = canEditHike ? `
+    actionsContainer.innerHTML = (editable || canDeleteHike) ? `
       <div style="display:flex; gap:0.5rem;">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="openEditHikeModal('${hike.id}')">✏️ 일정 수정</button>
+        ${editable ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openEditHikeModal('${hike.id}')">✏️ 일정 수정</button>` : ''}
         ${canDeleteHike ? `<button type="button" class="btn btn-ghost btn-sm" onclick="deleteHikeAndBack('${hike.id}')">🗑️ 삭제</button>` : ''}
       </div>
     ` : '';
@@ -5185,7 +5191,7 @@
   // 정기/특별 목록이 같은 카드를 쓰므로 한 곳에서 만들고 태그만 다르게 넘깁니다.
   function renderHikeCard(h, currentUser, tagHtml) {
     const rsvpCount = (h.rsvps || []).length;
-    const canEdit = !!currentUser;
+    const canEdit = canEditHike(h);
     const canDelete = currentUser && (currentUser === h.host || isAdmin());
     const grade = Number(h.grade) || 0;
 
@@ -5396,6 +5402,10 @@
   window.openEditHikeModal = function(id) {
     const hike = hikesState.find(h => h.id === id);
     if (!hike) return;
+    if (!canEditHike(hike)) {
+      alert("산행 일정은 작성자만 수정할 수 있습니다.");
+      return;
+    }
 
     document.getElementById("hike-edit-id").value = hike.id;
     document.getElementById("hike-modal-title").innerText = "산행 일정 수정";
@@ -5425,6 +5435,11 @@
   document.getElementById("hike-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const editId = document.getElementById("hike-edit-id").value;
+    if (editId && !canEditHike(hikesState.find(h => h.id === editId))) {
+      alert("산행 일정은 작성자만 수정할 수 있습니다.");
+      hikeModal.close();
+      return;
+    }
     const rawDate = document.getElementById("hike-date").value.trim();
     const dateMatch = rawDate.match(/^([^()]+)(?:\((.*)\))?$/);
 
