@@ -140,9 +140,7 @@ service cloud.firestore {
       // ÏùºÏ†ï ÎÇ¥Ïö© ÏàòÏ†ïÏùÄ Ï£ºÏµúÏûê/Í¥ÄÎ¶¨ÏûêÎßå.
       // Ï∞∏Í∞Ä Ïã†Ï≤≠ ÎåìÍ∏Ä(rsvps)ÏùÄ Î°úÍ∑∏Ïù∏Ìïú ÌöåÏõê ÎàÑÍµ¨ÎÇò ÎÇ®Í∏∏ Ïàò ÏûàÏñ¥Ïïº ÌïòÎØÄÎ°ú,
       // rsvps ÌïÑÎìúÎßå Î∞îÎÄåÎäî ÏàòÏ†ïÏùÄ Î≥ÑÎèÑÎ°ú ÌóàÏö©Ìï©ÎãàÎã§.
-      allow update: if isOwner()
-                    || isAdmin()
-                    || (isMember()
+      allow update: if (isOwner()
                         && request.resource.data.diff(resource.data).affectedKeys()
                              .hasOnly(['date', 'day', 'time', 'name', 'dist', 'gain', 'grade', 'host', 'tag', 'notes', 'gmap', 'alltrails', 'isHot']))
                     || (isSignedIn()
