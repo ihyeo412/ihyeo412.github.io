@@ -1819,7 +1819,7 @@
       <div class="newcomers" id="newcomers" hidden>
         <div class="newcomers-head">
           <h3>새로 가입한 회원 <span id="newcomer-count"></span></h3>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="openMembersBoardView('pending')">새 회원 전체 보기 ↗</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="openIntroBoardView()">가입 인사 보기 ↗</button>
         </div>
         <div class="newcomer-chips" id="newcomer-chips"></div>
       </div>
@@ -3049,6 +3049,7 @@
         introsState.push({ id: doc.id, ...doc.data() });
       });
       introsState.sort((a, b) => String(b.createdAt || b.date || "").localeCompare(String(a.createdAt || a.date || "")));
+      renderNewcomers();
       if (document.getElementById("intro-board-view").style.display === "block") {
         renderIntros();
       }
@@ -4109,25 +4110,36 @@
     const promotedBox = document.getElementById("promoted-members");
     const promotedChips = document.getElementById("promoted-member-chips");
     if (!box || !chips || !promotedBox || !promotedChips) return;
-    // Keep the existing member-name visibility policy.
-    if (!isRegularMember(getCurrentUser())) {
-      box.hidden = true; chips.innerHTML = "";
-      promotedBox.hidden = true; promotedChips.innerHTML = "";
-      return;
+    // 가입 인사는 공개 게시판에 있는 닉네임을 기준으로 표시합니다.
+    // 같은 닉네임으로 인사를 여러 번 남겨도 한 번만 표시합니다.
+    const nameKey = name => String(name || "").normalize("NFKC").trim().toLowerCase();
+    const entries = new Map();
+    const addEntry = (name, date, kind) => {
+      const key = nameKey(name);
+      if (!key || entries.has(key)) return;
+      entries.set(key, { name: String(name).trim(), time: alertTimestamp(date), kind });
+    };
+    [...introsState]
+      .sort((a, b) => alertTimestamp(b.createdAt || b.date) - alertTimestamp(a.createdAt || a.date))
+      .forEach(i => addEntry(i.nickname, i.createdAt || i.date, "인사"));
+
+    // 가입 인사가 없는 기존 신입 계정은 기존 공개 범위 안에서 계속 표시합니다.
+    const canViewMemberList = isRegularMember(getCurrentUser());
+    if (canViewMemberList) {
+      membersState.filter(m => isSignupAccount(m) && m.status !== "regular")
+        .forEach(m => addEntry(m.name, m.joinedAt || m.date, "가입"));
     }
-    const pending = membersState
-      .filter(m => isSignupAccount(m) && m.status !== "regular")
-      .sort((a,b) => alertTimestamp(b.joinedAt || b.date) - alertTimestamp(a.joinedAt || a.date));
-    document.getElementById("newcomer-count").textContent = `(${pending.length}명)`;
-    box.hidden = pending.length === 0;
-    chips.innerHTML = pending.map(m => {
-      const when = String(m.joinedAt || m.date || "").slice(0,10);
+    const newcomers = [...entries.values()].sort((a, b) => b.time - a.time);
+    document.getElementById("newcomer-count").textContent = `(${newcomers.length}명)`;
+    box.hidden = newcomers.length === 0;
+    chips.innerHTML = newcomers.map(m => {
+      const when = m.time ? new Date(m.time).toISOString().slice(0, 10) : "";
       const age = daysSince(when);
       const fresh = age >= 0 && age < NEWCOMER_FRESH_DAYS;
       return `<span class="newcomer-chip ${fresh ? 'fresh' : ''}"><span>${escapeHtml(m.name)}</span>
-        ${fresh ? '<span class="new-flag">NEW</span>' : ''}<span class="when">가입 ${escapeHtml(when)}</span></span>`;
+        ${fresh ? '<span class="new-flag">NEW</span>' : ''}${when ? `<span class="when">${m.kind} ${escapeHtml(when)}</span>` : ''}</span>`;
     }).join("");
-    const promoted = membersState.filter(member => promotedSignupMember(member))
+    const promoted = (canViewMemberList ? membersState : []).filter(member => promotedSignupMember(member))
       .sort((a,b) => alertTimestamp(b.promotedAt) - alertTimestamp(a.promotedAt)
         || String(a.name || "").localeCompare(String(b.name || ""), "ko"));
     document.getElementById("promoted-member-count").textContent = `(${promoted.length}명)`;
