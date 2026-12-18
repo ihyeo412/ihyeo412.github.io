@@ -16,10 +16,29 @@
 .rsvp-reply-head { font-size: 0.8rem; }
 .rsvp-reply-actions { margin-left: auto; }
 .rsvp-reply-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.88rem; }
-.rsvp-reply-compose { margin-top: 0.45rem; font-size: 0.8rem; color: var(--forest); }
-.rsvp-reply-compose summary { cursor: pointer; width: fit-content; }
-.rsvp-reply-compose form { display: grid; gap: 0.4rem; margin-top: 0.4rem; }
-.rsvp-reply-compose textarea {
+.reply-comment-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--forest);
+  cursor: pointer;
+}
+.reply-comment-toggle:hover, .reply-comment-toggle[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.rsvp-reply-head .rsvp-reply-actions { margin-left: 0; }
+form.rsvp-reply-form { display: grid; gap: 0.4rem; margin-top: 0.45rem; }
+form.rsvp-reply-form[hidden] { display: none; }
+.rsvp-reply-form textarea {
   width: 100%;
   resize: vertical;
   padding: 0.5rem;
@@ -29,7 +48,7 @@
   border-radius: var(--radius);
   font: inherit;
 }
-.rsvp-reply-compose button { justify-self: end; }
+.rsvp-reply-form button { justify-self: end; }
 .rsvp-reply-error { color: var(--muted); font-size: 0.8rem; }
 .attendance-top {
   display: flex;
@@ -41,13 +60,42 @@
 .attendance-top h3 { margin: 0; }
 .attendance-count { color: var(--muted); display: flex; align-items: baseline; gap: 0.35rem; }
 .attendance-count strong { color: var(--accent); font-size: 2.1rem; line-height: 1.3; }
-.attendance-toggle { background: var(--accent); border: 1px solid var(--accent); color: var(--ground); font-weight: 700; }
-.attendance-toggle.joined { background: var(--surface-2); color: var(--forest); border-color: var(--forest-soft); }
-.attendance-toggle:disabled { opacity: 0.6; cursor: wait; }
+button.btn.attendance-toggle {
+  background: #d6a542;
+  border: 1px solid #d6a542;
+  color: #1a231d;
+  font-weight: 700;
+}
+button.btn.attendance-toggle:hover { background: #e4b858; border-color: #e4b858; color: #1a231d; }
+button.btn.attendance-toggle.joined { background: #8fb3a2; color: #15241b; border-color: #8fb3a2; }
+button.btn.attendance-toggle.joined:hover { background: #a4c6b5; border-color: #a4c6b5; }
+button.btn.attendance-toggle:disabled { opacity: 0.65; cursor: wait; }
 .attendance-hint, .attendance-empty, .attendance-status { color: var(--muted); font-size: 0.8rem; margin: 0; }
 .attendance-status:empty { display: none; }
 .attendance-people { border-top: 1px solid var(--hairline); padding-top: 0.7rem; }
 .attendance-people h4 { font-family: var(--f-body); font-size: 0.85rem; margin: 0 0 0.5rem; }
 .attendance-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.attendance-chip { border: 1px solid var(--hairline); background: var(--surface-2); border-radius: 999px; padding: 0.2rem 0.65rem; font-size: 0.82rem; }
-.attendance-chip.me { color: var(--accent); border-color: var(--accent-soft); }
+.attendance-chip { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid var(--hairline); background: var(--surface-2); border-radius: 999px; padding: 0.2rem 0.65rem; font-size: 0.82rem; }
+button.attendance-chip.me { color: var(--accent); border-color: var(--accent-soft); cursor: pointer; }
+button.attendance-chip.me:hover, button.attendance-chip.me[aria-pressed="true"] { border-color: var(--accent); }
+.attendance-guest { color: var(--accent); font-weight: 700; }
+.attendance-guest-hint { color: var(--muted); font-size: 0.8rem; margin-top: 0.5rem; }
+.hike-comments .rsvp-head { align-items: center; }
+.hike-comments .rsvp-list:empty { display: none; }
+.hike-comment-compose { display: contents; }
+.hike-comment-compose form { display: grid; gap: 0.5rem; }
+.hike-comment-compose form[hidden] { display: none; }
+.hike-comment-compose label { display: grid; gap: 0.35rem; font-size: 0.9rem; }
+.hike-comment-compose textarea { width: 100%; resize: vertical; color: var(--ink); background: var(--ground); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 0.6rem; font: inherit; }
+.hike-comment-compose form button { justify-self: end; }
+.hike-comment-compose .rsvp-reply-item { margin-left: 0; }
+.rsvp-reply-item.reply-depth-1 { margin-inline-start: 0.8rem; }
+.rsvp-reply-item.reply-depth-2 { margin-inline-start: 1.6rem; }
+.rsvp-reply-item.reply-depth-3 { margin-inline-start: 2.4rem; }
+.reply-parent-label { color: var(--muted); font-size: 0.75rem; margin-bottom: 0.2rem; }
+.nested-reply-form .reply-input-label { display: grid; gap: 0.25rem; color: var(--muted); }
+@media (max-width: 520px) {
+  .rsvp-reply-item.reply-depth-1 { margin-inline-start: 0.45rem; }
+  .rsvp-reply-item.reply-depth-2 { margin-inline-start: 0.9rem; }
+  .rsvp-reply-item.reply-depth-3 { margin-inline-start: 1.35rem; }
+}
