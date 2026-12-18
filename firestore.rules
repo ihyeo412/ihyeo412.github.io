@@ -147,6 +147,7 @@ service cloud.firestore {
                         && request.resource.data.diff(resource.data).affectedKeys()
                              .hasOnly(['rsvps'])
                         && request.resource.data.rsvps is list
+                        && request.resource.data.rsvps.size() <= resource.data.get('rsvps', []).size()
                         && request.resource.data.rsvps.size() <= 200);
 
       match /rsvpReplies/{replyId} {
@@ -156,9 +157,13 @@ service cloud.firestore {
 
         function validReplyParent(data) {
           let rsvps = get(/databases/$(database)/documents/hikes/$(hikeId)).data.get('rsvps', []);
-          return rsvps is list && data.rsvpIndex is int
-            && data.rsvpIndex >= 0 && data.rsvpIndex < rsvps.size()
-            && rsvps[data.rsvpIndex].id == data.rsvpId;
+          return data.rsvpIndex is int && (
+            (data.rsvpIndex >= 0 && rsvps is list && data.rsvpIndex < rsvps.size()
+              && rsvps[data.rsvpIndex].id == data.rsvpId)
+            || (data.rsvpIndex == -1 && data.rsvpId is string
+              && exists(/databases/$(database)/documents/hikeAttendance/$(hikeId + '_' + data.rsvpId))
+              && get(/databases/$(database)/documents/hikeAttendance/$(hikeId + '_' + data.rsvpId)).data.attending == true)
+          );
         }
 
         allow read: if exists(/databases/$(database)/documents/hikes/$(hikeId));
@@ -184,6 +189,26 @@ service cloud.firestore {
     // Í∞íÏù¥ ÏóÜÎäî ÏòàÏ†Ñ ÌõÑÍ∏∞Îäî Ïï±ÏóêÏÑú Ï†ïÌöåÏõê Ï†ÑÏö©ÏúºÎ°ú Ï∑®Í∏âÌï©ÎãàÎã§.
     function hasValidVisibility() {
       return request.resource.data.get('visibility', 'regular') in ['all', 'regular'];
+    }
+
+    match /hikeAttendance/{attendanceId} {
+      function validAttendance(data) {
+        return data.keys().hasAll(['hikeId', 'ownerUid', 'nickname', 'attending', 'updatedAt'])
+          && data.keys().hasOnly(['hikeId', 'ownerUid', 'nickname', 'attending', 'updatedAt'])
+          && data.hikeId is string && data.hikeId.size() > 0 && data.hikeId.size() <= 200
+          && data.ownerUid == request.auth.uid
+          && attendanceId == data.hikeId + '_' + request.auth.uid
+          && data.nickname is string && data.nickname.size() > 0 && data.nickname.size() <= 30
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && data.nickname == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.nickname
+          && exists(/databases/$(database)/documents/hikes/$(data.hikeId))
+          && data.attending is bool && data.updatedAt == request.time;
+      }
+      allow read: if true;
+      allow create: if isSignedIn() && validAttendance(request.resource.data);
+      allow update: if isOwner() && validAttendance(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'attending', 'updatedAt']);
+      allow delete: if isAdmin();
     }
 
     match /reports/{reportId} {
