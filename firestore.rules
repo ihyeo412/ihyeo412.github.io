@@ -148,6 +148,35 @@ service cloud.firestore {
                              .hasOnly(['rsvps'])
                         && request.resource.data.rsvps is list
                         && request.resource.data.rsvps.size() <= 200);
+
+      match /rsvpReplies/{replyId} {
+        function validReplyText(data) {
+          return data.text is string && data.text.size() > 0 && data.text.size() <= 1000;
+        }
+
+        function validReplyParent(data) {
+          let rsvps = get(/databases/$(database)/documents/hikes/$(hikeId)).data.get('rsvps', []);
+          return rsvps is list && data.rsvpIndex is int
+            && data.rsvpIndex >= 0 && data.rsvpIndex < rsvps.size()
+            && rsvps[data.rsvpIndex].id == data.rsvpId;
+        }
+
+        allow read: if exists(/databases/$(database)/documents/hikes/$(hikeId));
+        allow create: if isSignedIn()
+          && request.resource.data.keys().hasAll(['rsvpId', 'rsvpIndex', 'ownerUid', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['rsvpId', 'rsvpIndex', 'ownerUid', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.ownerUid == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.nickname
+          && request.resource.data.createdAt == request.time
+          && validReplyText(request.resource.data)
+          && validReplyParent(request.resource.data);
+        allow update: if isOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+          && request.resource.data.editedAt == request.time
+          && validReplyText(request.resource.data);
+        allow delete: if isOwner() || isAdmin();
+      }
     }
 
     // ‚îÄ‚îÄ ÏÇ∞Ìñâ ÌõÑÍ∏∞ ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ
