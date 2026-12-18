@@ -1,0 +1,33 @@
+.rsvp-replies { margin-top: 0.6rem; }
+.rsvp-replies-list:empty { display: none; }
+.rsvp-reply-item {
+  margin: 0.4rem 0 0.4rem 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 2px solid var(--forest-soft);
+  background: var(--ground);
+  border-radius: var(--radius);
+}
+.rsvp-reply-head, .rsvp-reply-actions {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.rsvp-reply-head { font-size: 0.8rem; }
+.rsvp-reply-actions { margin-left: auto; }
+.rsvp-reply-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.88rem; }
+.rsvp-reply-compose { margin-top: 0.45rem; font-size: 0.8rem; color: var(--forest); }
+.rsvp-reply-compose summary { cursor: pointer; width: fit-content; }
+.rsvp-reply-compose form { display: grid; gap: 0.4rem; margin-top: 0.4rem; }
+.rsvp-reply-compose textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 0.5rem;
+  color: var(--ink);
+  background: var(--ground);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.rsvp-reply-compose button { justify-self: end; }
+.rsvp-reply-error { color: var(--muted); font-size: 0.8rem; }
