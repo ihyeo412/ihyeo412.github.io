@@ -3051,6 +3051,7 @@
       });
       introsState.sort((a, b) => String(b.createdAt || b.date || "").localeCompare(String(a.createdAt || a.date || "")));
       renderNewcomers();
+      renderMembersTable();
       if (document.getElementById("intro-board-view").style.display === "block") {
         renderIntros();
       }
@@ -3693,10 +3694,31 @@
   // 간편 가입으로 만들어진 줄에는 ownerUid 가 있습니다.
   // 관리자가 직접 타이핑해 넣은 줄과 구분하는 근거입니다.
   const isSignupAccount = (m) => !!m.ownerUid;
+  const memberNameKey = name => String(name || "").normalize("NFKC").trim().toLowerCase();
 
   function renderMembersTable() {
     const tbody = document.getElementById("members-table-body");
     let members = [...membersState];
+
+    if (activeMemberFilter === 'all') {
+      // 인사만 남긴 분도 전체 명단에 표시하고, 회원 기록이 있으면 그 기록을 사용합니다.
+      const knownNames = new Set(members.map(m => memberNameKey(m.name)));
+      [...introsState]
+        .sort((a, b) => alertTimestamp(b.createdAt || b.date) - alertTimestamp(a.createdAt || a.date))
+        .forEach(intro => {
+          const key = memberNameKey(intro.nickname);
+          if (!key || knownNames.has(key)) return;
+          knownNames.add(key);
+          members.push({
+            name: String(intro.nickname).trim(),
+            date: intro.date || String(intro.createdAt || "").slice(0, 10),
+            introOnly: true,
+            introApproved: intro.approved === true || intro.status === "approved",
+            introPending: intro.status === "pending"
+          });
+        });
+    }
+
 
     if (activeMemberFilter === 'three') {
       members = members.filter(m => m.status === 'three');
@@ -3730,6 +3752,16 @@
     const currentUser = getCurrentUser();
 
     const rows = (list) => list.map(m => {
+      if (m.introOnly) {
+        const introStatus = m.introApproved ? "승인됨" : m.introPending ? "승인 대기" : "";
+        return `<tr>
+          <td style="font-weight:600; color:var(--ink);">${escapeHtml(m.name)}</td>
+          <td><span class="intro-status ${m.introApproved ? 'approved' : 'pending'}">가입 인사${introStatus ? ` · ${introStatus}` : ''}</span></td>
+          <td>—</td><td>—</td>
+          <td style="font-family:var(--f-mono); font-size:0.78rem;">${escapeHtml(m.date || '—')}</td>
+          <td><button type="button" class="action-btn" onclick="openIntroBoardView()">인사 보기</button></td>
+        </tr>`;
+      }
       const isRegular = m.status === 'regular';
       const canDelete = currentUser && (currentUser === m.name || isAdmin());
 
@@ -4116,7 +4148,7 @@
     if (!membersLoaded) return;
     // 가입 인사는 공개 게시판에 있는 닉네임을 기준으로 표시합니다.
     // 같은 닉네임으로 인사를 여러 번 남겨도 한 번만 표시합니다.
-    const nameKey = name => String(name || "").normalize("NFKC").trim().toLowerCase();
+    const nameKey = memberNameKey;
     const regularNames = new Set(membersState
       .filter(member => member.status === "regular")
       .map(member => nameKey(member.name)));
