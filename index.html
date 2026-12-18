@@ -4941,8 +4941,9 @@
       </div>
 
       ${renderHikeAttendance(hike)}
-      <section class="rsvp-section">
-        <div class="rsvp-head"><h3>참가자 대화</h3></div>
+      <section class="rsvp-section hike-comments">
+        <div class="rsvp-head"><h3>산행 댓글</h3>${renderHikeCommentToggle(hike.id)}</div>
+        ${renderHikeCommentControls(hike.id)}
         <div class="rsvp-list" data-attendance-threads>${renderHikeAttendanceThreads(hike)}</div>
         <div class="rsvp-list">
           ${rsvps.map(r => {
@@ -4968,6 +4969,7 @@
                     <button class="action-btn delete" onclick="deleteRsvp('${hike.id}', ${r.id})" title="댓글 삭제">×</button>
                   </div>
                 ` : ''}
+                ${renderRsvpRootReplyToggle(r.id)}
               </div>
 
               ${isEditing ? `
@@ -5151,7 +5153,7 @@
 
   // 정기/특별 목록이 같은 카드를 쓰므로 한 곳에서 만들고 태그만 다르게 넘깁니다.
   function renderHikeCard(h, currentUser, tagHtml) {
-    const rsvpCount = getHikeAttendance(h).length;
+    const rsvpCount = getHikeAttendanceCount(h);
     const canEdit = canEditHike(h);
     const canDelete = currentUser && (currentUser === h.host || isAdmin());
     const grade = Number(h.grade) || 0;
