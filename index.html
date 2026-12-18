@@ -3700,11 +3700,13 @@
     const tbody = document.getElementById("members-table-body");
     let members = [...membersState];
 
-    if (activeMemberFilter === 'all') {
+    if (['all', 'three', 'pending'].includes(activeMemberFilter)) {
       // 인사만 남긴 분도 전체 명단에 표시하고, 회원 기록이 있으면 그 기록을 사용합니다.
       const knownNames = new Set(members.map(m => memberNameKey(m.name)));
       [...introsState]
-        .sort((a, b) => alertTimestamp(b.createdAt || b.date) - alertTimestamp(a.createdAt || a.date))
+        .filter(intro => !intro.hiddenFromMemberRoster)
+        .sort((a, b) => Number(b.approved === true || b.status === 'approved') - Number(a.approved === true || a.status === 'approved')
+          || alertTimestamp(b.createdAt || b.date) - alertTimestamp(a.createdAt || a.date))
         .forEach(intro => {
           const key = memberNameKey(intro.nickname);
           if (!key || knownNames.has(key)) return;
@@ -3712,6 +3714,7 @@
           members.push({
             name: String(intro.nickname).trim(),
             date: intro.date || String(intro.createdAt || "").slice(0, 10),
+            introId: intro.id,
             introOnly: true,
             introApproved: intro.approved === true || intro.status === "approved",
             introPending: intro.status === "pending"
@@ -3721,10 +3724,10 @@
 
 
     if (activeMemberFilter === 'three') {
-      members = members.filter(m => m.status === 'three');
+      members = members.filter(m => m.status === 'three' || (m.introOnly && m.introApproved));
     } else if (activeMemberFilter === 'pending') {
       // 등업 대기 — 간편 가입으로 들어왔지만 아직 정회원이 아닌 분들만.
-      members = members.filter(m => m.status !== 'regular' && isSignupAccount(m));
+      members = members.filter(m => m.status !== 'regular' && (isSignupAccount(m) || (m.introOnly && m.introApproved)));
     } else if (activeMemberFilter === 'regular') {
       members = members.filter(m => m.status === 'regular');
     } else {
@@ -3753,13 +3756,19 @@
 
     const rows = (list) => list.map(m => {
       if (m.introOnly) {
-        const introStatus = m.introApproved ? "승인됨" : m.introPending ? "승인 대기" : "";
+        const introStatus = m.introPending ? "승인 대기" : "";
         return `<tr>
           <td style="font-weight:600; color:var(--ink);">${escapeHtml(m.name)}</td>
-          <td><span class="intro-status ${m.introApproved ? 'approved' : 'pending'}">가입 인사${introStatus ? ` · ${introStatus}` : ''}</span></td>
-          <td>—</td><td>—</td>
+          <td>${m.introApproved ? '<span class="role-badge three-plus">신입 회원</span>' : `<span class="intro-status pending">가입 인사${introStatus ? ` · ${introStatus}` : ''}</span>`}</td>
+          <td>${m.introApproved ? '0회' : '—'}</td><td>${m.introApproved ? '-' : '—'}</td>
           <td style="font-family:var(--f-mono); font-size:0.78rem;">${escapeHtml(m.date || '—')}</td>
-          <td><button type="button" class="action-btn" onclick="openIntroBoardView()">인사 보기</button></td>
+          <td><div style="display:flex; gap:0.25rem; justify-content:flex-end; flex-wrap:wrap;">
+            ${isAdmin() && m.introApproved ? `
+              <button type="button" class="action-btn" onclick="promoteIntroMember('${m.introId}')">정회원 등업</button>
+              <button type="button" class="action-btn delete" onclick="deleteIntroMember('${m.introId}')">삭제</button>
+            ` : ''}
+            <button type="button" class="action-btn" onclick="openIntroBoardView()">인사 보기</button>
+          </div></td>
         </tr>`;
       }
       const isRegular = m.status === 'regular';
@@ -4159,7 +4168,7 @@
       entries.set(key, { name: String(name).trim(), time: alertTimestamp(date), kind });
     };
     [...introsState]
-      .filter(intro => !regularNames.has(nameKey(intro.nickname)))
+      .filter(intro => !intro.hiddenFromMemberRoster && !regularNames.has(nameKey(intro.nickname)))
       .sort((a, b) => alertTimestamp(b.createdAt || b.date) - alertTimestamp(a.createdAt || a.date))
       .forEach(i => addEntry(i.nickname, i.createdAt || i.date, "인사"));
 
@@ -4192,6 +4201,73 @@
   }
 
   // 등급 변경은 관리자만. 규칙에서도 같은 조건을 강제합니다.
+  const memberRosterActions = new Set();
+
+  // 가입 인사만 있는 분도 관리자 화면에서 정회원으로 등록할 수 있습니다.
+  window.promoteIntroMember = async function(introId) {
+    if (!isAdmin()) return;
+    const intro = introsState.find(i => i.id === introId);
+    if (!intro || !(intro.approved === true || intro.status === 'approved')) return;
+    const name = String(intro.nickname || '').trim();
+    const key = memberNameKey(name);
+    if (!key || memberRosterActions.has(key)) return;
+    const existing = membersState.find(m => memberNameKey(m.name) === key);
+    if (existing) {
+      if (existing.status !== 'regular') await window.setMemberStatus(existing.id, 'regular');
+      return;
+    }
+    if (!confirm(`${name} 님을 정회원으로 등업하시겠습니까?`)) return;
+    memberRosterActions.add(key);
+    try {
+      await db.collection('members').doc(`intro_${introId}`).set({
+        name, status: 'regular', count: 0, recentHike: '-',
+        date: intro.date || String(intro.createdAt || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
+        introId, promotedAt: new Date().toISOString(), promotedFromNewcomer: true
+      });
+    } catch (err) {
+      console.error('정회원 등업 실패:', err);
+      alert(`정회원으로 등업하지 못했습니다.\n(${err.code || err.message})`);
+    } finally {
+      memberRosterActions.delete(key);
+    }
+  };
+
+  // 명단에서 삭제한 뒤 가입 인사로부터 다시 표시되지 않게 합니다.
+  // 공개 가입 인사와 로그인 계정은 그대로 유지합니다.
+  async function removeMemberRosterEntries(name, memberId = null) {
+    const key = memberNameKey(name);
+    const related = introsState.filter(i => memberNameKey(i.nickname) === key && !i.hiddenFromMemberRoster);
+    for (let offset = 0; offset < related.length; offset += 450) {
+      const batch = db.batch();
+      related.slice(offset, offset + 450).forEach(i => {
+        batch.update(db.collection('intros').doc(i.id), { hiddenFromMemberRoster: true });
+      });
+      await batch.commit();
+    }
+    if (memberId) await db.collection('members').doc(memberId.toString()).delete();
+  }
+
+  window.deleteIntroMember = async function(introId) {
+    if (!isAdmin()) return;
+    const intro = introsState.find(i => i.id === introId);
+    if (!intro) return;
+    const name = String(intro.nickname || '').trim();
+    const key = memberNameKey(name);
+    if (!key || memberRosterActions.has(key)) return;
+    const existing = membersState.find(m => memberNameKey(m.name) === key);
+    if (existing) { await window.deleteMember(existing.id); return; }
+    if (!confirm(`${name} 님을 회원 명단에서 삭제하시겠습니까?\n가입 인사는 게시판에 남습니다.`)) return;
+    memberRosterActions.add(key);
+    try {
+      await removeMemberRosterEntries(name);
+    } catch (err) {
+      console.error('명단 삭제 실패:', err);
+      alert(`명단에서 삭제하지 못했습니다.\n(${err.code || err.message})`);
+    } finally {
+      memberRosterActions.delete(key);
+    }
+  };
+
   window.setMemberStatus = async function(id, status) {
     if (!isAdmin()) {
       alert("회원 등급 변경은 관리자만 할 수 있습니다.");
@@ -4220,9 +4296,12 @@
   };
 
   window.deleteMember = async function(id) {
-    if (!confirm("해당 회원을 명단에서 삭제하시겠습니까?")) return;
+    const member = membersState.find(m => m.id === id);
+    if (!member || !(isAdmin() || (getCurrentUid() && member.ownerUid === getCurrentUid()))) return;
+    if (!confirm("해당 회원을 명단에서 삭제하시겠습니까?\n가입 인사와 로그인 계정은 그대로 유지됩니다.")) return;
     try {
-      await db.collection("members").doc(id.toString()).delete();
+      if (isAdmin()) await removeMemberRosterEntries(member.name, id);
+      else await db.collection("members").doc(id.toString()).delete();
     } catch (err) {
       console.error("명단 삭제 실패:", err);
       alert(`명단에서 삭제하지 못했습니다.\n(${err.code || err.message})`);
